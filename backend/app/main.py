@@ -9,7 +9,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.database import get_connection, init_db
+from app.database import get_connection, init_db, seed_demo_data_if_empty
 from app.engines.form_engine import analyze_form, load_rules
 from app.engines.muscle_engine import get_weekly_muscle_bias
 from app.engines.nutrition_engine import calculate_nutrition
@@ -36,6 +36,7 @@ def require_api_key(x_api_key: str | None = Header(default=None)) -> None:
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     init_db()
+    seed_demo_data_if_empty()
     yield
 
 
@@ -90,7 +91,10 @@ def post_form_analyze(req: FormAnalysisRequest) -> dict:
         try:
             fault_ids = [f.id for f in result.faults]
             cur = conn.execute(
-                "INSERT INTO workout_sessions (exercise, sets, reps, faults_json, created_at) VALUES (?, ?, ?, ?, ?)",
+                """
+                INSERT INTO workout_sessions (exercise, sets, reps, faults_json, created_at)
+                VALUES (%s, %s, %s, %s, %s)
+                """,
                 (
                     req.exercise,
                     req.sets,
@@ -99,7 +103,7 @@ def post_form_analyze(req: FormAnalysisRequest) -> dict:
                     datetime.now(timezone.utc).isoformat(),
                 ),
             )
-            result.saved_session_id = cur.lastrowid
+            result.saved_session_id = cur.fetchone()[0] if hasattr(cur, "fetchone") else cur.lastrowid
             conn.commit()
         finally:
             conn.close()
@@ -108,21 +112,18 @@ def post_form_analyze(req: FormAnalysisRequest) -> dict:
 
 @app.get("/api/sessions", dependencies=[Depends(require_api_key)])
 def list_sessions(limit: int = Query(default=12, ge=1, le=100)) -> list[dict]:
-    conn = get_connection()
-    try:
-        rows = conn.execute(
-            "SELECT id, exercise, sets, reps, faults_json, created_at FROM workout_sessions ORDER BY created_at DESC LIMIT ?",
-            (limit,),
-        ).fetchall()
-    finally:
-        conn.close()
+    rows = execute_query(
+        "SELECT id, exercise, sets, reps, faults_json, created_at FROM workout_sessions ORDER BY created_at DESC LIMIT %s",
+        (limit,),
+        fetch=True,
+    )
     return [
         {
             "id": r["id"],
             "exercise": r["exercise"],
             "sets": r["sets"],
             "reps": r["reps"],
-            "faults": json.loads(r["faults_json"]),
+            "faults": json.loads(r["faults_json"]) if isinstance(r, dict) else json.loads(r[4]),
             "created_at": r["created_at"],
         }
         for r in rows
@@ -135,10 +136,13 @@ def create_session(req: WorkoutLogCreate) -> dict:
     try:
         ts = (datetime.now(timezone.utc) + timedelta(weeks=req.week_offset)).isoformat()
         cur = conn.execute(
-            "INSERT INTO workout_sessions (exercise, sets, reps, faults_json, created_at) VALUES (?, ?, ?, ?, ?)",
+            """
+            INSERT INTO workout_sessions (exercise, sets, reps, faults_json, created_at)
+            VALUES (%s, %s, %s, %s, %s)
+            """,
             (req.exercise, req.sets, req.reps, json.dumps(req.faults), ts),
         )
-        session_id = cur.lastrowid
+        session_id = cur.fetchone()[0] if hasattr(cur, "fetchone") else cur.lastrowid
         conn.commit()
     finally:
         conn.close()
@@ -162,27 +166,27 @@ def post_pain_log(req: PainLogRequest) -> dict:
 
 @app.get("/api/nutrition/current", dependencies=[Depends(require_api_key)])
 def get_current_nutrition() -> dict:
-    conn = get_connection()
-    try:
-        row = conn.execute("SELECT * FROM nutrition_profiles ORDER BY id DESC LIMIT 1").fetchone()
-    finally:
-        conn.close()
-    if not row:
+    rows = execute_query(
+        "SELECT * FROM nutrition_profiles ORDER BY id DESC LIMIT 1",
+        fetch=True,
+    )
+    if not rows:
         return {}
+    r = rows[0]
     return {
-        "age": row["age"],
-        "sex": row["sex"],
-        "height_cm": row["height_cm"],
-        "weight_kg": row["weight_kg"],
-        "activity_level": row["activity_level"],
-        "goal": row["goal"],
-        "bmr": row["bmr"],
-        "tdee": row["tdee"],
-        "target_calories": row["target_calories"],
+        "age": r["age"],
+        "sex": r["sex"],
+        "height_cm": r["height_cm"],
+        "weight_kg": r["weight_kg"],
+        "activity_level": r["activity_level"],
+        "goal": r["goal"],
+        "bmr": r["bmr"],
+        "tdee": r["tdee"],
+        "target_calories": r["target_calories"],
         "macros": {
-            "protein_g": row["protein_g"],
-            "carbs_g": row["carbs_g"],
-            "fat_g": row["fat_g"],
+            "protein_g": r["protein_g"],
+            "carbs_g": r["carbs_g"],
+            "fat_g": r["fat_g"],
         },
     }
 
@@ -192,29 +196,30 @@ def post_nutrition_calculate(req: NutritionRequest) -> dict:
     res = calculate_nutrition(req)
     conn = get_connection()
     try:
-        conn.execute(
+        execute_many(
             """
             INSERT INTO nutrition_profiles
             (age, sex, height_cm, weight_kg, activity_level, goal, bmr, tdee, target_calories, protein_g, carbs_g, fat_g, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             """,
-            (
-                req.age,
-                req.sex,
-                req.height_cm,
-                req.weight_kg,
-                req.activity_level,
-                req.goal,
-                res["bmr"],
-                res["tdee"],
-                res["target_calories"],
-                res["macros"]["protein_g"],
-                res["macros"]["carbs_g"],
-                res["macros"]["fat_g"],
-                datetime.now(timezone.utc).isoformat(),
-            ),
+            [
+                (
+                    req.age,
+                    req.sex,
+                    req.height_cm,
+                    req.weight_kg,
+                    req.activity_level,
+                    req.goal,
+                    res["bmr"],
+                    res["tdee"],
+                    res["target_calories"],
+                    res["macros"]["protein_g"],
+                    res["macros"]["carbs_g"],
+                    res["macros"]["fat_g"],
+                    datetime.now(timezone.utc).isoformat(),
+                )
+            ],
         )
-        conn.commit()
     finally:
         conn.close()
     return res
