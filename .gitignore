@@ -1,0 +1,9 @@
+backend/.venv/
+backend/myoscope.db
+backend/__pycache__/
+backend/**/__pycache__/
+.pytest_cache/
+frontend/node_modules/
+frontend/dist/
+.env
+.env.*

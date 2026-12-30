@@ -1,0 +1,92 @@
+{
+  "exercises": {
+    "squat": {
+      "name": "Squat",
+      "category": "lower_body",
+      "camera_guide": "Place phone 2m away at a 45° front-oblique or 90° side-on angle.",
+      "primary_muscles": ["quads", "glutes"],
+      "secondary_muscles": ["hamstrings", "core", "lower_back"],
+      "movement_pattern": "legs",
+      "depth_limit_deg": 95,
+      "rules": [
+        {
+          "id": "squat_shallow_depth",
+          "fault_name": "Insufficient squat depth",
+          "condition": "min_knee_angle > 100",
+          "severity": "warning",
+          "risk": "Reduced glute/quad stimulus and uneven knee load",
+          "cue": "Control the descent until your hip crease drops just below knee level."
+        },
+        {
+          "id": "squat_knee_valgus",
+          "fault_name": "Knee valgus during descent",
+          "condition": "valgus_deg >= 10",
+          "severity": "fault",
+          "risk": "ACL / MCL strain",
+          "cue": "Widen your stance slightly and drive the knees out over your toes."
+        },
+        {
+          "id": "squat_forward_lean",
+          "fault_name": "Excessive forward torso lean",
+          "condition": "min_hip_angle < 55",
+          "severity": "warning",
+          "risk": "Lower-back shear overload",
+          "cue": "Brace your core, keep your chest proud, and sit between your hips."
+        }
+      ]
+    },
+    "pushup": {
+      "name": "Push-up",
+      "category": "upper_push",
+      "camera_guide": "Place phone 1.5–2m away at a 90° side-on angle at floor height.",
+      "primary_muscles": ["chest", "triceps"],
+      "secondary_muscles": ["front_delts", "core"],
+      "movement_pattern": "push",
+      "depth_limit_deg": 90,
+      "rules": [
+        {
+          "id": "pushup_elbow_flare",
+          "fault_name": "Flared elbows (>70°)",
+          "condition": "max_elbow_flare_deg > 70",
+          "severity": "fault",
+          "risk": "Shoulder impingement / rotator cuff stress",
+          "cue": "Tuck your elbows to ~45° from your torso like an arrow, not a T."
+        },
+        {
+          "id": "pushup_hip_sag",
+          "fault_name": "Lower-back / hip sag",
+          "condition": "min_body_line_deg < 160",
+          "severity": "fault",
+          "risk": "Lumbar hyperextension strain",
+          "cue": "Squeeze glutes and brace ribs down to hold a rigid plank line."
+        },
+        {
+          "id": "pushup_partial_rom",
+          "fault_name": "Incomplete push-up depth",
+          "condition": "min_elbow_angle > 105",
+          "severity": "warning",
+          "risk": "Under-loaded chest and triceps",
+          "cue": "Lower until your upper arms are parallel to the floor (~90° elbow)."
+        }
+      ]
+    }
+  },
+  "pain_substitutes": {
+    "knee": {
+      "substitute": "Glute Bridge or Box Squat (high box)",
+      "rationale": "Reduces anterior knee shear while maintaining posterior-chain stimulus."
+    },
+    "lower_back": {
+      "substitute": "Goblet Split Squat or Chest-Supported Row",
+      "rationale": "Removes axial spinal loading and lumbar shear."
+    },
+    "shoulder": {
+      "substitute": "Neutral-Grip Floor Press or Banded Scapular Push-up",
+      "rationale": "Limits humeral hyperextension and keeps the shoulder joint centered."
+    },
+    "elbow": {
+      "substitute": "Isometric Plank Hold or Light Cable/Band Fly",
+      "rationale": "Maintains tension with minimal tendonitis flare-up."
+    }
+  }
+}
