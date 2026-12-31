@@ -136,8 +136,10 @@ def init_db() -> None:
 def seed_demo_data_if_empty() -> None:
     conn = get_connection()
     try:
-        with conn.cursor() as cur:
-            count = cur.execute("SELECT COUNT(*) FROM workout_sessions").fetchone()[0]
+        cur = conn.cursor()
+        cur.execute("SELECT COUNT(*) FROM workout_sessions")
+        count = cur.fetchone()[0]
+
         if count == 0:
             now = datetime.now(timezone.utc)
             seed_sessions = [
@@ -152,17 +154,17 @@ def seed_demo_data_if_empty() -> None:
             ]
             for ex, sets, reps, faults, ts in seed_sessions:
                 if os.getenv("DATABASE_URL"):
-                    cur.execute(
+                    conn.execute(
                         "INSERT INTO workout_sessions (exercise, sets, reps, faults_json, created_at) VALUES (%s, %s, %s, %s, %s)",
                         (ex, sets, reps, json.dumps(faults), ts.isoformat()),
                     )
                 else:
-                    cur.execute(
+                    conn.execute(
                         "INSERT INTO workout_sessions (exercise, sets, reps, faults_json, created_at) VALUES (?, ?, ?, ?)",
                         (ex, sets, reps, json.dumps(faults), ts.isoformat()),
                     )
             if os.getenv("DATABASE_URL"):
-                cur.execute(
+                conn.execute(
                     """
                     INSERT INTO nutrition_profiles
                     (age, sex, height_cm, weight_kg, activity_level, goal, bmr, tdee, target_calories, protein_g, carbs_g, fat_g, created_at)
@@ -171,7 +173,7 @@ def seed_demo_data_if_empty() -> None:
                     (22, "male", 176.0, 74.0, "moderate", "recomp", 1715.0, 2658.0, 2558.0, 163, 286, 85, now.isoformat()),
                 )
             else:
-                cur.execute(
+                conn.execute(
                     """
                     INSERT INTO nutrition_profiles
                     (age, sex, height_cm, weight_kg, activity_level, goal, bmr, tdee, target_calories, protein_g, carbs_g, fat_g, created_at)
@@ -180,36 +182,5 @@ def seed_demo_data_if_empty() -> None:
                     (22, "male", 176.0, 74.0, "moderate", "recomp", 1715.0, 2658.0, 2558.0, 163, 286, 85, now.isoformat()),
                 )
             conn.commit()
-    finally:
-        conn.close()
-
-
-def execute_query(sql: str, params: tuple = None, fetch: bool = False):
-    conn = get_connection()
-    try:
-        with conn.cursor() as cur:
-            cur.execute(sql, params)
-            if fetch:
-                result = cur.fetchall()
-            else:
-                result = None
-            conn.commit()
-            return result
-    finally:
-        conn.close()
-
-
-def execute_many(sql: str, param_list: list, fetch: bool = False):
-    conn = get_connection()
-    try:
-        with conn.cursor() as cur:
-            for params in param_list:
-                cur.execute(sql, params)
-            conn.commit()
-            if fetch:
-                result = cur.fetchall()
-            else:
-                result = None
-            return result
     finally:
         conn.close()
